@@ -1,0 +1,36 @@
+{
+  "status": "PASS",
+  "archive": "article1/supplement/LLeakM-S2-EOS-20261102-v1.tar.gz",
+  "archive_sha256_before": "b8d0be6cf6536d887d513dd6cbfe11c24edd9e5a29da363fbfaa61705d3fcff6",
+  "archive_sha256_after": "b8d0be6cf6536d887d513dd6cbfe11c24edd9e5a29da363fbfaa61705d3fcff6",
+  "frozen_archive_checksum_matches": true,
+  "archive_unchanged": true,
+  "extracted_files": [
+    {
+      "path": "experiment_validation/selector_eos_20261101/secondary/cuda_full/samples.jsonl",
+      "sha256": "d21db74951d772f955b6f3d4c0713cf6584c14d26583abeacd60a372bbfa403a",
+      "bytes": 51223742
+    },
+    {
+      "path": "experiment_validation/selector_eos_20261101/secondary/cuda_full/summary.json",
+      "sha256": "05d15424e6ea180d4a70984e23cb99b9a9e537e0a9834f084465515c3da42b17",
+      "bytes": 52177
+    },
+    {
+      "path": "experiment_validation/selector_eos_20261101/validation/secondary_audit.json",
+      "sha256": "a9e4002f74b400a4ba186e74ceb233fb1993b637cd2c7f3fcd356429064c9e4f",
+      "bytes": 72139
+    }
+  ],
+  "execution": "Standalone generator run from an isolated temporary directory using only the three extracted frozen input files",
+  "generated_outputs_byte_identical": {
+    "paired_contrasts.csv": true,
+    "paired_contrasts.json": true,
+    "paired_differences.csv": true,
+    "source_bindings.json": true,
+    "verification.json": true,
+    "paired_contrasts.tex": true
+  },
+  "temporary_extraction_removed": true,
+  "scope": "Targeted S3 reproduction from frozen S2 files; not a full S2 revalidation"
+}

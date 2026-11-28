@@ -1,0 +1,22 @@
+{
+  "package": "LLeakM-S2-EOS-20261102-v1",
+  "files": {
+    "samples": {
+      "path": "experiment_validation/selector_eos_20261101/secondary/cuda_full/samples.jsonl",
+      "sha256": "d21db74951d772f955b6f3d4c0713cf6584c14d26583abeacd60a372bbfa403a",
+      "bytes": 51223742
+    },
+    "summary": {
+      "path": "experiment_validation/selector_eos_20261101/secondary/cuda_full/summary.json",
+      "sha256": "05d15424e6ea180d4a70984e23cb99b9a9e537e0a9834f084465515c3da42b17",
+      "bytes": 52177
+    },
+    "secondary_audit": {
+      "path": "experiment_validation/selector_eos_20261101/validation/secondary_audit.json",
+      "sha256": "a9e4002f74b400a4ba186e74ceb233fb1993b637cd2c7f3fcd356429064c9e4f",
+      "bytes": 72139
+    }
+  },
+  "hash_algorithm": "SHA-256",
+  "source_files_modified": false
+}

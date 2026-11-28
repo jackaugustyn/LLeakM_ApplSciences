@@ -1,0 +1,67 @@
+{
+  "status": "PASS",
+  "scope": "Frozen pilot arithmetic and source binding only; no model inference",
+  "source_records": 3900,
+  "source_suite_counts": {
+    "trace_control": 240,
+    "defense_pilot": 360,
+    "map": 3300
+  },
+  "pilot_records_validated": 600,
+  "pilot_cells": 20,
+  "paired_contrasts": 16,
+  "paired_difference_rows": 480,
+  "raw_source_sha256_verified": true,
+  "pilot_record_sha256_verified": true,
+  "pilot_reference_sha256_verified": true,
+  "same_prompt_and_reference_pairing_verified": true,
+  "maximum_saved_lexical_cosine_absolute_difference": 0.0,
+  "ledger_comparisons": {
+    "summary": {
+      "status": "PASS",
+      "contrasts_compared": 16,
+      "absolute_tolerance": 1e-12,
+      "maximum_absolute_differences": {
+        "mean_difference": 0.0,
+        "rank_biserial": 0.0,
+        "p_raw_two_sided": 0.0,
+        "p_holm": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      }
+    },
+    "secondary_audit": {
+      "status": "PASS",
+      "contrasts_compared": 16,
+      "absolute_tolerance": 1e-12,
+      "maximum_absolute_differences": {
+        "mean_difference": 0.0,
+        "rank_biserial": 0.0,
+        "p_raw_two_sided": 8.326672684688674e-17,
+        "p_holm": 1.1102230246251565e-16,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0
+      }
+    }
+  },
+  "scipy_independent_w_and_p_check": "PASS",
+  "maximum_scipy_p_absolute_difference": 8.326672684688674e-17,
+  "holm_significant_counts": {
+    "trace_control": 4,
+    "defense_pilot": 10
+  },
+  "nominal_intervals_multiplicity_corrected": false,
+  "environment": {
+    "python": "3.10.12",
+    "numpy": "1.22.0",
+    "scipy": "1.8.0",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35"
+  },
+  "not_revalidated": [
+    "Model inference",
+    "MAP arithmetic",
+    "Full S2 candidate evidence",
+    "Historical generation provenance",
+    "External journal compliance"
+  ]
+}

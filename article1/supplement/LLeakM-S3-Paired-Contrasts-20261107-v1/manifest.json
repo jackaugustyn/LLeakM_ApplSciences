@@ -1,0 +1,27 @@
+{
+  "package": "LLeakM-S3-Paired-Contrasts-20261107-v1",
+  "revision_round": 4,
+  "source_samples_sha256": "d21db74951d772f955b6f3d4c0713cf6584c14d26583abeacd60a372bbfa403a",
+  "files": {
+    "README.md": "ed62a9b397ccc0d1a4f8139a403547ab3f7134cec65b05ac2d5d49521d7540a4",
+    "generate_paired_contrasts.py": "accdfeddcdf104a0c69774ae340750ef7cb753ef691b48225a8c790ee0a6d820",
+    "paired_contrasts.csv": "b27897dd5c2665094314aaef606ffa574b1a89df632a03b60f8970fcac350baf",
+    "paired_contrasts.json": "f2e4aae65c9f2f197c96c3baced1458b95db9181589b36756c76805128e92e36",
+    "paired_contrasts.pdf": "6219a90242fdf30d76096665980415be2d9940be21a19f055cf0094419473c80",
+    "paired_contrasts.tex": "7b056a9cbe2983fd76ddcd6206137e3cdf75a3c3c252b8354c2c1b74381e647d",
+    "paired_differences.csv": "98eda45cef6ed6c32de1f293e6b5669250b404c64875deea0f7fc31db874d3c0",
+    "s2_extraction_reproduction.json": "0f93180f3f965a0b1284faf603c3a7479b1738acce1c1094ab0b7f77bd02af59",
+    "source_bindings.json": "e3ab9161f52671dd3535f0936488ad2305c6cfc7b880a38764990455c0a2a37a",
+    "validation/build_pass1.stdout": "78e698c762139121006c4a4b28841130652f05fcf92f25633e5b83e5c11cae54",
+    "validation/build_pass2.stdout": "78e698c762139121006c4a4b28841130652f05fcf92f25633e5b83e5c11cae54",
+    "validation/paired_contrasts.aux": "c2d10dfb131b6e14c30c38680f422845e9dd94c6845e283a9704e6d70971936f",
+    "validation/paired_contrasts.log": "df91e59663cd4fb724ab2b50f0e8ef6858a4d79e81762377d23f2013b4170b2c",
+    "validation/paired_contrasts.out": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "validation/paired_contrasts_page-1.png": "0b630e5efe56ad1af67ef4c77bad8eaf6c840eaac40b25c13ed1b35ee8ef238f",
+    "validation/paired_contrasts_page-2.png": "62020862172d0c2bdec32ef7ef15a6b73fa750c2048e61c31988ea64bc439ae7",
+    "validation/pdf_validation.json": "c9799ce36cab08dbd4015f047e90b3c64886b12a9d6dce9cdba052fa0ff7fb94",
+    "validation/pdfinfo.txt": "2d2c9edd3b1ba5d330e8c3451acaf05949d60830e526d8ef4c3a90a7012ae7df",
+    "verification.json": "ae0b06a4d2d3942faab72811097554cb7d713c4e990865d211a4d65c310853cd"
+  },
+  "scope": "Separate S3 reporting supplement; frozen S2 is unchanged."
+}

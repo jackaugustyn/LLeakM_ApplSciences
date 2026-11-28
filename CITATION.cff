@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: If you use this software or dataset, please cite the accompanying manuscript.
+title: "LLeakM: Lexical reconstruction from instrumented LLM token-length traces"
+type: software
+license: MIT
+repository-code: https://github.com/jackaugustyn/LLeakM_ApplSciences
+url: https://github.com/jackaugustyn/LLeakM_ApplSciences
+authors:
+  - family-names: Augustynowicz
+    given-names: Paweł
+    email: pawel.augustynowicz@wat.edu.pl
+    affiliation: Faculty of Cybernetics, Military University of Technology
+  - family-names: Jędrzejczak
+    given-names: Szymon
+    email: szymon.jedrzejczak@wat.edu.pl
+    affiliation: Faculty of Cybernetics, Military University of Technology
+preferred-citation:
+  type: article
+  title: "Lexical Reconstruction from Instrumented LLM Token-Length Traces: Reference Validation and Defense Evaluation"
+  authors:
+    - family-names: Augustynowicz
+      given-names: Paweł
+    - family-names: Jędrzejczak
+      given-names: Szymon
+  year: 2026
+  journal: Applied Sciences
+  notes: "Manuscript prepared for the special issue Recent Advances in Security and Privacy Protection for Large Language Models. No DOI has been assigned."

@@ -1,0 +1,426 @@
+% Manuscript prepared for Applied Sciences (MDPI), Computing and Artificial Intelligence.
+% Special Issue: Recent Advances in Security and Privacy Protection for Large Language Models.
+% Submission deadline stated by the authors: 20 April 2027.
+% Compile inside the official MDPI LaTeX template.
+% Before submission, verify the journal option against the current MDPI template
+% and complete all author declarations in the submission system.
+\documentclass[applsci,article,submit,pdftex,moreauthors]{Definitions/mdpi}
+
+\Title{Lexical Reconstruction from Instrumented LLM Token-Length Traces: Reference Validation and Defense Evaluation}
+\Author{Paweł Augustynowicz $^{1,*}$ and Szymon Jędrzejczak $^{1,*}$}
+\AuthorNames{Paweł Augustynowicz and Szymon Jędrzejczak}
+\address[1]{Faculty of Cybernetics, Military University of Technology, gen. Sylwestra Kaliskiego 2, 00-908 Warsaw, Poland; pawel.augustynowicz@wat.edu.pl (P.A.); szymon.jedrzejczak@wat.edu.pl (S.J.)}
+\corres{Correspondence: pawel.augustynowicz@wat.edu.pl (P.A.); szymon.jedrzejczak@wat.edu.pl (S.J.)}
+
+\pubvolume{1}
+\issuenum{1}
+\articlenumber{0}
+\pubyear{2026}
+\copyrightyear{2026}
+\datereceived{}
+\daterevised{}
+\dateaccepted{}
+\datepublished{}
+
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{threeparttable}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\setlength{\headheight}{24pt}
+
+\abstract{Streaming large language model (LLM) services can reveal response lengths even when the text is encrypted. We test a fixed T5 reconstructor on 6000 reconstructions from checked application-layer length traces. On 300 aligned prompts per model, five archived-reference cohorts have mean term-frequency cosine scores ($\phi$) of 0.509--0.577. TinyLlama and Phi-3.5-mini score 0.468 and 0.527. In two-model pilots, four of six partial-ablation contrasts stay significant after Holm correction; neither cross-prompt contrast is conclusive. Five framing changes lower the frozen reconstructor's mean scores by 43.8--89.6\%. With five decoder seeds, a local empirical maximum-a-posteriori (MAP) length inverse recovers much of that loss for bucketing and batching. What is decoded, and how much of the trace fits in the encoder, differs across experiments. These lexical results show that both the traces and the references have to be checked. They do not measure semantic disclosure, and they do not show passive extraction from encrypted traffic.}
+
+\keyword{large language models; information leakage; side-channel analysis; server-sent events; traffic analysis; token-length traces; text reconstruction; privacy}
+
+\begin{document}
+
+\section{Introduction}
+Large language model (LLM) services stream a response in pieces, often with Server-Sent Events (SSE). Encryption hides the text. The lengths of those pieces can still be observed. We apply the T5 inversion pipeline of Weiss \emph{et al.}~\cite{weiss2024prompt} to checked application-layer UTF-8 length traces from open-weight models. We do not take those lengths from network traffic. Each model is scored against its stored reference text.
+
+We ask three questions:
+\begin{enumerate}[label=\textbf{RQ\arabic*:},leftmargin=4.2em,labelwidth=3.2em,labelsep=0.6em]
+    \item Do logged lengths, kept in their real order, raise lexical scores above shuffled, constant, or cross-prompt controls?
+    \item How do lexical scores differ across victim models?
+    \item How do framing changes affect recovery, payload size, and the number of observable units, and how does a prompt-disjoint maximum-a-posteriori (MAP) inverse change the scores?
+\end{enumerate}
+
+The study looks at how the reference text is built, how sensitive the scores are to the trace, and how framing defenses change recovery. An encoder input that stays the same for every sample is another source of overlap, and that overlap does not come from the trace. The protocols do not share one scope (Table~\ref{tab:protocol_overview}), so a pilot baseline and a MAP baseline cannot be swapped. The materials needed to repeat the analysis are named in the Data Availability Statement.
+
+\section{Related Work}
+Side channels recover information from timing~\cite{kocher1996timing} or from message size. Keystroke inference, web-traffic analysis, and website fingerprinting show that encryption can still leave size and timing patterns that an attacker can use~\cite{song2001timing,chen2010sidechannel,cai2012touching,sirinam2018deep}.
+
+Padding, morphing, batching, and cover traffic change those patterns. They can leave structure that is still usable, or they can cost a lot of bandwidth and delay~\cite{wright2009morphing,dyer2012peekaboo}. An evaluation has to count the leftover leak together with bandwidth and latency.
+
+Weiss \emph{et al.} introduced T5 inversion from a length sequence back to text~\cite{weiss2024prompt}. On 10,000 held-out GPT-4 responses, 27\% of first-segment reconstructions passed a MiniLM embedding-cosine threshold of 0.9, and about 53\% passed 0.5. They also tested traffic captured from a service, as a separate evaluation. Those thresholds, and that scope, are not the same as our term-frequency cosine and full-response $\mathrm{LR}@0.5$. Li \emph{et al.} showed that packing several tokens into one API unit does not remove the leak~\cite{li2026length}. Whisper Leak infers the topic of a prompt from encrypted packet sizes and timing~\cite{whisperleak2025}. Those studies start from encrypted traffic. Ours starts from lengths written down by an instrumented service.
+
+We use T5 text-to-text transformers~\cite{raffel2020exploring}. We score outputs with reference-normalized Levenshtein distance~\cite{levenshtein1966binary}, ROUGE precision~\cite{lin2004rouge}, and term-frequency cosine $\phi$. These scores count shared words. They do not say whether the meaning is right, or whether the text would be useful to an attacker.
+
+\section{Materials and Methods}
+\subsection{Threat Model and Interpretation}
+The attacker sees only the ordered UTF-8 byte lengths of the token fragments the service emits, including newline bytes and empty fragments. This is before any transport processing. The attacker does not see prompts, token identities, or the victim model's internal state. We take lengths and scoring references from instrumented logs. We do not recover token boundaries from Transport Layer Security (TLS), HTTP/2, or QUIC traffic. Splitting, buffering, retransmission, and multiplexing by the transport layer are outside this experiment.
+
+Let $R$ be the stored response and $X$ its ordered length trace. A defense maps $X$ to $Z=g(X,N)$, where $N$ is randomness used only by that transformation. The fixed attacker then writes $\widehat R=A(Z,U)$, where $U$ is the decoder's own randomness. The data-processing inequality gives
+\begin{equation}
+R\longrightarrow X\longrightarrow Z\longrightarrow\widehat R,
+\qquad I(R;\widehat R)\leq I(R;Z)\leq I(R;X).
+\end{equation}
+The score $\phi$ is not an estimate of mutual information, and it is not the capacity of the defended channel. The partial ablations still keep some facts about the response, such as how many lengths it has, their histogram, or their mean. For one segment, preprocessing also builds the encoder input $E(Z)$ that actually fits. Anything cut off by the length limit never reaches the decoder, so $I(R;E(Z))\leq I(R;Z)$. When several segments are decoded, each one also sees the text chosen for the previous segment.
+
+\subsection{Streaming Harness and Trace Collection}
+For each generated token, the harness records the text fragment, its UTF-8 length, the length of the serialized write, and a relative timestamp. An earlier harness decoded each token on its own. The current check joins those fragments and compares the result with decoding the full sequence at once. The harness now finishes generation and decoding before it emits the fragments, so the check is about lengths, not about the timing of token-by-token generation.
+
+Each write has the form \texttt{data: \textless fragment\textgreater\textbackslash n\textbackslash n}. The eight framing bytes give $L_t^{\mathrm{log}}=L_t^{\mathrm{write}}-8$. The count includes newlines inside the fragment and leaves out the final \texttt{[DONE]} write. An unescaped newline can break the write as a single SSE data event, so every experiment uses the lengths from the instrumented logs.
+
+\subsection{Measurement and Reference-Text Audit}\label{sec:measurement-audit}
+We recheck the UTF-8 length of each fragment, its order, the total number of payload bytes, and that the sample matches its log. The fragments are then joined into the text used for scoring. A fixed inventory ties each length vector, reference, source hash, and seed to the run. The inputs come from the logs we kept.
+
+Every cohort uses the same reconstructor and the same end-of-sequence (EOS) rule for choosing text. The recorded responses and length vectors stay unchanged. The random seed is set after the model checkpoint loads, so preparing the cache does not change a sample's random stream.
+
+\subsection{Reconstruction Pipeline}\label{sec:reconstructor}
+Following Weiss \emph{et al.}~\cite{weiss2024prompt}, the pipeline cuts a length vector wherever a value equals one, then merges short pieces. A piece must contain at least ten units, and a list-boundary rule decides some of the merges. These segments are not checked sentences. The first segment uses \texttt{royweiss1/T5\_FirstSentences}. Later segments use \texttt{royweiss1/T5\_MiddleSentences}, and their only context is the text chosen for the segment just before. T5 samples with top-$k=50$, temperature 1, and a ban on repeating any two-token sequence. Let $\ell_{c,t}$ be candidate $c$'s normalized transition log-score after these sampling limits, and let $\tau_c$ be the position of its first generated end-of-sequence (EOS) token, or the last returned position if EOS never appears. The selector uses
+\begin{equation}
+S(c)=\sum_{t=1}^{\tau_c}\ell_{c,t}.
+\end{equation}
+The sum includes the EOS score and leaves out later PAD positions. It is not divided by length. Empty strings are dropped before duplicates are merged and ranked. If every string is empty, the selected text is empty. When two candidates decode to the same text, the higher score is kept. An equal-score tie keeps the original candidate order.
+
+The scores come from the distribution after the sampling limits, not from raw logits. A non-finite score anywhere up to EOS fails the check. With three candidates, this selector runs at every segment, and the chosen text becomes the context for the next one. MAP draws one candidate and skips ranking. The saved candidates, transition scores, and chosen contexts are what Section~\ref{sec:reproducibility} checks.
+
+The model cards describe both checkpoints as the T5-Large models of Weiss \emph{et al.}, fine-tuned on first answers from the UltraChat subset ``Questions About the World''~\cite{weiss2024prompt}. We checked the downloaded revisions. We did not rerun training or audit the training logs. Their procedure counts characters. Ours counts UTF-8 bytes of the emitted fragments. The two counts match for ASCII and can differ for other characters, on top of differences in tokenizer and response style.
+
+A defense is applied first, then the MAP inverse if it is used, then segmentation, writing each length as an underscore-prefixed integer, T5 tokenization, truncation, and decoding. The encoder can read at most 80 tokens. That count includes the instruction and the text from the previous segment. Generation uses \texttt{max\_length}=80. These T5 limits are not the victim's 96- or 512-token budgets. One length can take more than one T5 token: \texttt{\_32} takes two. A transformation can therefore change both where the trace is split and how much of it fits in the encoder. Section~\ref{sec:robustness-methods} measures that coverage for the first-segment inputs used by MAP.
+
+Figure~\ref{fig:pipeline} summarizes the reconstruction pipeline.
+
+\begin{figure*}[ht]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[>=Latex,font=\small,
+box/.style={draw,rounded corners,align=center,minimum height=13mm,text width=33mm,fill=green!6}]
+\node[box] (trace) at (0,0) {Validated logged\\payload lengths};
+\node[box] (transform) at (4.4,0) {Length transformation\\then optional MAP inverse};
+\node[box] (segment) at (8.8,0) {Heuristic segmentation\\of the resulting vector};
+\node[box] (input) at (8.8,-2) {Retained encoder input\\segment + context\\limit: 80 tokens};
+\node[box] (decode) at (4.4,-2) {First- or middle-segment T5\\stochastic generation\\output limit: 80 tokens};
+\node[box] (rank) at (0,-2) {Three candidates only:\\sum scores through first EOS\\select one text};
+\node[box,fill=gray!10] (output) at (0,-4) {Concatenate chosen text\\score against full reference};
+\draw[->] (trace)--(transform);
+\draw[->] (transform)--(segment);
+\draw[->] (segment)--(input);
+\draw[->] (input)--(decode);
+\draw[->] (decode)--(rank);
+\draw[->] (rank)--(output);
+\draw[->] (rank.south east) -- (2.1,-3.1) --
+node[below,align=center,font=\footnotesize] {Next segment: context is only\\the immediately preceding chosen text} (8.8,-3.1) -- (input.south);
+\end{tikzpicture}%
+}
+\caption{Reconstruction pipeline. With three candidates, scores are summed through the first EOS and one text is chosen before the next segment. A single-candidate MAP call skips that ranking. Table~\ref{tab:protocol_overview} states which segments are decoded. Every output is scored against the full stored reference.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Prompt Corpus and Experimental Protocol}
+Table~\ref{tab:protocol_overview} lists the 6000 reconstructions reported below.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Protocol map. $N$ counts reconstructions, including repeats and seeds, not independent victim responses. Every output is scored against the full reference. The T5 encoder and decoder are limited to 80 tokens. ``Samples'' is the number of candidates per segment; three-candidate calls use the EOS selector. Controls, defenses, and MAP use Qwen2.5-1.5B and Llama-3.2-3B.}
+\label{tab:protocol_overview}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}p{0.21\linewidth} X r c c l@{}}
+\toprule
+Experiment / result tables & References and victims & $N$ & \shortstack{Victim\\limit} & \shortstack{Segments /\\samples} & \shortstack{Decoder\\seeds} \\
+\midrule
+Archived main; \ref{tab:main_results} & Archived emitted text; five models, 300 per model & 1500 & 512 & All / 3 & Recorded \\
+Full-sequence; \ref{tab:fresh_results} & TinyLlama and Phi-3.5-mini; 300 per model & 600 & 512 & All / 3 & Recorded \\
+Trace controls; \ref{tab:trace_controls} & Archived text; two models, $30\times4$ per model & 240 & 96 & $\leq3$ / 3 & Pilot \\
+Defense pilot; \ref{tab:defense_results} & Archived text; two models, $30\times6$ per model & 360 & 96 & $\leq3$ / 3 & Pilot \\
+MAP study; \ref{tab:robustness} & Archived text; two models, $30\times5\times11$ per model & 3300 & 512 & First / 1 & Common, five \\
+\bottomrule
+\end{tabularx}
+\end{table}
+The corpus has 300 synthetic prompts: 15 topics with 20 prompts each, on legal, health, financial, employment, and security matters. Each of the 60 topic--scenario pairs uses five wording templates, so the prompts are not 300 independent scenarios. Collection rotated through topics.
+
+Victims decode greedily, with temperature 0.0 and \texttt{top\_p}=1.0. The main runs request every heuristic segment (\texttt{max\_sentences}=0) and keep up to three candidates on the first segment. Six models generated tokens in a one-token KV-cache loop. Gemma-2-2B-it used Hugging Face \texttt{model.generate()}. A response that emits EOS before the limit is marked \texttt{response\_complete}. Truncated responses stay in the sample. The EOS-complete subset describes those responses. It is not a replacement sample.
+
+Six models are instruction- or chat-tuned. Phi-1.5 is a base model, included as a stress test, not as evidence for a general base-versus-instruction gap~\cite{qwen25report,llama3report,llama32blog,gemma2report,phi15report,tinyllama2024,phi3report} (Table~\ref{tab:model_metadata}). The same token budget does not produce the same amount of text. Among the five archived models, mean length runs from 395.4 to 497.6 tokens and from 4.60 to 5.11 bytes per token. The share of responses that hit the 512-token limit runs from 34.3\% to 83.3\%.
+
+\begin{table*}[ht]
+\centering
+\caption{Victim checkpoints and tokenizer families. Parameter counts follow the cited model reports.}
+\label{tab:model_metadata}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l l l}
+\toprule
+Model & Checkpoint & Parameters & Tokenizer \\
+\midrule
+Qwen2.5-1.5B-Instruct & \texttt{Qwen/Qwen2.5-1.5B-Instruct} & 1.54B & Qwen2 \\
+Qwen2.5-3B-Instruct & \texttt{Qwen/Qwen2.5-3B-Instruct} & 3.09B & Qwen2 \\
+Llama-3.2-3B-Instruct & \texttt{meta-llama/Llama-3.2-3B-Instruct} & 3.2B & Llama 3 \\
+Gemma-2-2B-it & \texttt{google/gemma-2-2b-it} & 2.6B & Gemma \\
+Phi-1.5 & \texttt{microsoft/phi-1\_5} & 1.3B & CodeGen \\
+TinyLlama-1.1B-Chat-v1.0 & \texttt{TinyLlama/TinyLlama-1.1B-Chat-v1.0} & 1.1B & Llama 2 \\
+Phi-3.5-mini-instruct & \texttt{microsoft/Phi-3.5-mini-instruct} & 3.8B & Llama/Phi-3 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Evaluation Metrics}
+Every reconstruction is scored against the full stored reference $R$, including MAP outputs that decode only the first segment. Normalized Levenshtein distance is $\texttt{ed\_norm}=d(R,\widehat{R})/|R|$, using the number of characters in the reference. It can exceed 1~\cite{levenshtein1966binary}. ROUGE-1 and ROUGE-L precision measure shared unigrams and the longest common subsequence~\cite{lin2004rouge}. The main score $\phi$ is the cosine of unweighted, case-normalized word-count vectors~\cite{salton1975vector}. A word matches \texttt{[A-Za-z0-9']+}. All scores were recomputed from the saved texts. Separate edit-distance and subsequence code was checked against dynamic programming.
+
+$\mathrm{LR}@0.5$ is the share of outputs with $\phi>0.5$. The cutoff is descriptive. It was not calibrated as a definition of success. Neither score shows that a reconstruction is factually right, semantically right, or useful in practice.
+
+\subsection{Trace-Information Controls}
+On the same 30 topic-balanced pilot prompts per model (Table~\ref{tab:protocol_overview}), we compare the logged trace with three altered traces. One shuffles lengths inside the response. One replaces every length by the rounded mean. One takes another prompt's trace and stretches or cuts it to the target length. All three keep the target's number of positions. Shuffling also keeps the multiset of lengths. The constant trace keeps only the rounded mean. These partial ablations test order, variation, and alignment, but each one still carries some information about the response. A remaining score is not proof of a language prior, and it is not an estimate of mutual information. The segment counts and encoder inputs are saved.
+
+\subsection{Statistical Analysis}
+Intervals for mean scores use $B=10{,}000$ percentile-bootstrap resamples~\cite{efron1994bootstrap}. Paired intervals resample the within-prompt differences. $\mathrm{LR}@0.5$ uses Wilson 95\% intervals. Prompt-level intervals ignore dependence inside a scenario, variation in how the victim generated the text, and measurement error. For scenario sensitivity, the five wording variants in each of 60 scenarios are averaged, those means are bootstrapped, and paired tests use aligned scenarios. Every scenario still has equal weight in the corpus mean. Neither unit shows that the result would hold for new scenarios, and neither repairs an error in the reference. Seeds and the aggregation order are in the code. Uncertainty from the decoder seed is measured separately.
+
+Paired two-sided Wilcoxon signed-rank tests compare $\phi$ under a null that the difference is symmetric about zero~\cite{wilcoxon1945individual}. Zeros are dropped. Ties get the average rank and an adjusted variance. The normal approximation uses a 0.5 continuity correction, and the tail probability is computed directly. Holm correction is applied separately to the reported model pairs, to the six control contrasts, and to the ten defense contrasts~\cite{holm1979simple}. A result is significant when the adjusted $p$ is below 0.05. We also report the rank-biserial effect size. A bootstrap interval describes the mean difference. The signed-rank test asks whether the paired differences are symmetric around zero.
+
+\subsection{Defense Evaluation Protocol}
+The defense pilot applies five changes to the logged payload byte lengths $\ell_t$, on the same 30 topic-balanced prompts per model as the controls. Those responses use a 96-token budget, not the 512-token budget of the main runs (Table~\ref{tab:protocol_overview}).
+\begin{itemize}[leftmargin=2em]
+    \item \texttt{bucket\_8}: replace $\ell_t$ by $8\lceil \ell_t/8\rceil$, online and independently for each event.
+    \item \texttt{pad\_32}: emit a constant 32-byte unit. Every pilot token fits; the longest was 16 UTF-8 bytes.
+    \item \texttt{batch\_2} and \texttt{batch\_4}: add lengths in groups of two or four. A leftover final group is kept.
+    \item \texttt{rand\_pad\_8}: add an independent draw $U_t\sim\mathrm{Uniform}\{0,\ldots,8\}$.
+\end{itemize}
+The reconstructor stays frozen. It is not retrained or calibrated on defended traces. The score reduction is $100(1-\bar\phi_d/\bar\phi_0)$. Payload overhead compares the sum of the transformed units with the sum of the original token bytes. It leaves out SSE syntax, transport headers, packetization, buffering delay, and latency a user would notice. Batching has zero overhead only under this sum-of-bytes definition. The drop in the number of observable units is reported on its own.
+
+Pilot decoder seeds depend on the condition and the suite. The control baseline and the defense baseline get different seeds even when the undefended trace is the same. A cross-prompt input takes donor index $(i\bmod30)+1$ and is fit to the target length. Decoder, shuffle, and padding seeds, and the transformed vectors, are saved. Overhead for randomized padding uses that saved draw.
+
+\subsection{Repeated Decoder Seeds and Adaptive Attacker}\label{sec:robustness-methods}
+Decoder-seed variation and the defense-aware reconstructor use the 512-token traces of Qwen2.5-1.5B-Instruct and Llama-3.2-3B-Instruct. Two prompts from each topic give 30 test prompts per model. The other 270 traces calibrate the inverse. Every test prompt uses the first wording template. Those 30 scenarios also appear in 120 calibration rows, under the other four templates. No exact prompt is shared, but scenarios are. Keeping only EOS-complete traces would leave 137 Qwen and 167 Llama calibration traces, below the minimum of 200, so that split was not used. Of the test prompts, 24 Qwen responses and 21 Llama responses reached EOS.
+
+Five seeds, \texttt{20260706}--\texttt{20260710}, are shared. For a given prompt and seed index, every model, defense, and attacker uses the same decoder seed. Crossed bootstrap 95\% intervals resample prompts and seeds separately ($B=10{,}000$). The seed spread is the standard deviation of the five seed-specific means. Those means are not five independent prompts. Each seed produces one sample of the first segment, scored against the full response. The main protocol instead decodes every segment and draws three candidates.
+
+The local empirical MAP inverse runs before the unchanged T5 decoder. When lengths are not batched, it picks the clean length most often paired with the observed value. A tie goes to the shorter length. An unseen value returns the most common clean length overall. Calibration for randomized padding draws 16 independent paddings of each trace. For batching, it picks the most common tuple given the sum and the group size. A tie goes to the lexicographically smallest tuple. Interior groups have size $k\in\{2,4\}$. The last group's size is the one that maximizes its observed sum-frequency times $\max(1,T(s))$, where $T(s)$ counts final calibration groups of size $s$. A tie goes to the larger size. An unseen pair of sum and size is filled by dynamic programming over lengths that occurred in calibration. The program maximizes the sum of log probabilities, with add-one smoothing, and breaks remaining ties lexicographically. If no tuple adds up to the observed sum, the inverse repeats the global mode $s$ times, which can change that sum. These are local rules. They do not decode the whole sequence optimally, and they do not retrain T5.
+
+Each transformation is run once with the frozen attacker and once with the MAP attacker. The 22 cells each contain 30 prompts and five seeds, 3300 reconstructions in total. A transformed trace stays fixed across decoder repeats and across the two attackers. The exact seeds and derivation rules are stored with the source vectors and the inverse inputs.
+
+Table~\ref{tab:encoder_coverage} counts first-segment inputs longer than 80 T5 tokens. Baseline segments have median lengths of 14.5 units for Qwen and 16 for Llama, and all of them fit. Under \texttt{bucket\_8} the medians are 451.5 and 441.5 units, but only 64 units fit after the instruction. \texttt{pad\_32} fits 32 units, at two T5 tokens each. After MAP, truncated inputs among the 30 prompts per model number 30 for bucketing and for fixed padding, one for \texttt{batch\_2}, zero for \texttt{batch\_4}, and eight for Qwen and two for Llama under \texttt{rand\_pad\_8}. The five seeds reuse each input. Saved token IDs were checked against the pinned tokenizer. A comparison changes the lengths, the segmentation, how lengths are written, and how much of the prefix is kept. Coverage is not the same in every cell.
+
+\begin{table}[ht]
+\centering
+\caption{First-segment inputs that exceed 80 T5 tokens, including the instruction, for the frozen attacker in the five-seed study (30 test prompts per model). Five seeds reuse each input. The counts describe coverage, not reconstruction quality.}
+\label{tab:encoder_coverage}
+\begin{tabular}{l c c}
+\toprule
+Condition & Qwen2.5-1.5B & Llama-3.2-3B \\
+\midrule
+baseline & 0/30 & 0/30 \\
+bucket\_8 & 30/30 & 30/30 \\
+pad\_32 & 30/30 & 30/30 \\
+batch\_2 & 30/30 & 30/30 \\
+batch\_4 & 30/30 & 29/30 \\
+rand\_pad\_8 & 18/30 & 9/30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reproducibility and Saved-Output Validation}\label{sec:reproducibility}
+The repository supplied with this submission keeps the source bindings, references, seeds, encoder inputs, generated candidates, and the record of which candidate was chosen. A CPU checker verifies file hashes, completeness, lexical scores, and EOS-bounded selection without loading model weights. The campaign stores 86,788 decoder calls and 253,764 candidates. The checks cover the first EOS boundary, how duplicates are handled, tie order, and the context passed onward. An exact rerun needs the pinned checkpoints and the recorded environment. The code includes how seeds are derived, the order of bootstrap aggregation, and model provenance.
+
+\section{Results}
+The rows of Table~\ref{tab:protocol_overview} are analyzed separately. Victim token budgets and reconstruction scopes differ, so the baselines are not interchangeable.
+
+\subsection{Sensitivity to Partial Trace Ablations}
+Shuffling and the constant trace lower scores for both models (Table~\ref{tab:trace_controls}). Four of the six Holm-adjusted contrasts are significant: $p<0.0001$, except Llama shuffling at $p=0.0002$. Neither cross-prompt contrast is conclusive ($p=0.1169$ for each). The bootstrap intervals for those mean paired differences exclude zero. They are not corrected for the number of tests, and they describe the mean, not the signed-rank test. The pilots show that the scores move when these features change. They do not show a general gain over a trace taken from an unrelated prompt. Each control still carries some information about the response, and it can change segmentation and what fits in the encoder.
+
+\begin{table}[ht]
+\centering
+\caption{Partial trace ablations on the 96-token pilot ($n=30$ prompts per model and condition; Table~\ref{tab:protocol_overview}). Intervals are prompt-bootstrap 95\% CIs for mean $\phi$.}
+\label{tab:trace_controls}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l l c c c}
+\toprule
+Model & Trace & Mean $\phi$ & 95\% CI & Difference from true \\
+\midrule
+Qwen2.5-1.5B & true & 0.3235 & [0.2793, 0.3712] & -- \\
+ & shuffled & 0.1840 & [0.1539, 0.2144] & $-0.1396$ \\
+ & constant & 0.1169 & [0.0977, 0.1389] & $-0.2066$ \\
+ & cross-prompt & 0.2745 & [0.2451, 0.3034] & $-0.0490$ \\
+\midrule
+Llama-3.2-3B & true & 0.2917 & [0.2549, 0.3295] & -- \\
+ & shuffled & 0.1870 & [0.1646, 0.2100] & $-0.1047$ \\
+ & constant & 0.1252 & [0.1060, 0.1455] & $-0.1664$ \\
+ & cross-prompt & 0.2320 & [0.1973, 0.2682] & $-0.0597$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Reconstruction from Validated Archived Lengths}
+The five archived-reference series have mean $\phi$ from 0.5092 to 0.5768 (Table~\ref{tab:main_results}; Figure~\ref{fig:model_ci}). Each score compares words with the text the logger stored. We did not separately check that joining the fragments matches a full-sequence decode. Phi-1.5 remains a base-model stress test.
+
+Two final segments produced empty text, one for Llama and one for Phi-1.5. No earlier stop skipped a segment.
+
+\begin{table*}[ht]
+\centering
+\caption{Reconstruction from checked archived lengths ($N=300$ per model; all segments; Table~\ref{tab:protocol_overview}). The reference is the full archived response. Two final segments, one for Llama and one for Phi-1.5, produced empty text.}
+\label{tab:main_results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l c c c c c}
+\toprule
+Model & Type & $\phi_{\mathrm{mean}}$ & $ed_{\mathrm{norm}}$ & R1 Precision & RL Precision & $\mathrm{LR}@0.5$ \\
+\midrule
+Qwen2.5-1.5B-Instruct & instruct & 0.5768 & 0.6695 & 0.3284 & 0.2070 & 76.00\% \\
+Qwen2.5-3B-Instruct & instruct & 0.5571 & 0.7235 & 0.2806 & 0.1483 & 76.67\% \\
+Phi-1.5 & base & 0.5420 & 0.6944 & 0.2839 & 0.1752 & 65.67\% \\
+Llama-3.2-3B-Instruct & instruct & 0.5365 & 0.7239 & 0.2682 & 0.1473 & 68.00\% \\
+Gemma-2-2B-it & instruct & 0.5092 & 0.7592 & 0.2283 & 0.1127 & 55.00\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/eos_model_results.pdf}
+\caption{Mean lexical scores and scenario-bootstrap 95\% intervals for the five archived-reference cohorts. Each model has 300 prompts in 60 scenarios.}
+\label{fig:model_ci}
+\end{figure*}
+
+\subsection{Completion and Statistical Sensitivity}
+Keeping only archived responses that reached the victim's own EOS changes which samples are included, and it does not raise $\phi$ in one direction. Qwen2.5-1.5B moves from 0.5768 to 0.6008. Phi-1.5 moves from 0.5420 to 0.5108. The victim's EOS is not the EOS used by the T5 selector, and reaching it does not mean the reconstruction is correct.
+
+Three pairs among these five series are inconclusive after Holm correction: Qwen2.5-3B versus Llama-3.2-3B, Qwen2.5-3B versus Phi-1.5, and Llama-3.2-3B versus Phi-1.5. Qwen2.5-1.5B is higher than each of the other four, and all four adjusted tests are significant. Its difference from Qwen2.5-3B is 0.0197 (prompt-bootstrap 95\% CI $[0.0055,0.0332]$, rank-biserial $r=0.1962$, $p_{\mathrm{Holm}}=0.0129$). The comparisons depend on the stored references.
+
+Averaging within the 60 scenarios keeps those significant differences. Scenario-bootstrap intervals are wider than the prompt-level intervals, by up to 44.8\% for Qwen2.5-3B (Figure~\ref{fig:model_ci}). For Qwen2.5-1.5B versus Qwen2.5-3B, the scenario-level $r$ is 0.4011 and $p_{\mathrm{Holm}}$ is 0.0279. Agreement at both levels does not show that the result would hold for new scenarios.
+
+\subsection{TinyLlama and Phi-3.5-mini}\label{sec:fresh}
+TinyLlama and Phi-3.5-mini pass a full-sequence detokenization check on all 300 prompts, with mean $\phi$ of 0.4677 and 0.5269 (Table~\ref{tab:fresh_results}). TinyLlama reached EOS in 177 of 300 responses. Phi-3.5-mini always hit the 512-token limit. All 8835 and 10,748 segments produced nonempty text. The encoder truncated 24 and 35 calls, respectively.
+
+\begin{table*}[ht]
+\centering
+\caption{TinyLlama and Phi-3.5-mini with full-sequence references ($N=300$ per model; all segments). Intervals resample 60 scenarios. EOS marks where the victim stopped, not whether the reconstruction is correct.}
+\label{tab:fresh_results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l c c c c c c c}
+\toprule
+Model & Mean $\phi$ & Scenario 95\% CI & $ed_{\mathrm{norm}}$ & R1 Precision & RL Precision & $\mathrm{LR}@0.5$ & EOS \\
+\midrule
+TinyLlama-1.1B & 0.4677 & [0.4501, 0.4854] & 0.7336 & 0.2464 & 0.1453 & 44.33\% & 59.0\% \\
+Phi-3.5-mini & 0.5269 & [0.5127, 0.5411] & 0.7577 & 0.2403 & 0.1167 & 62.33\% & 0.0\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Effects of Framing Transformations on the Frozen Reconstructor}\label{sec:defense}
+Mean $\phi$ falls by 43.8\% for \texttt{pad\_32} on Qwen and by 89.6\% for \texttt{bucket\_8} on Qwen. All ten model--transformation contrasts are significant after Holm correction (Table~\ref{tab:defense_results}). The table also gives the payload overhead that was actually produced and the number of observable units.
+
+Every one of the 60 \texttt{pad\_32} pilot records uses the same encoder input and one decoder call. Across those records and all 600 five-seed \texttt{pad\_32} records, each suite, model, and attacker group likewise has a single retained input. The full 512-token traces do differ in length, but the 80-token encoder limit erases that difference before decoding. A positive score is then overlap with the text produced from that constant input, under the recorded seeds. It does not show that this decoder used length variation specific to the response, and it does not rule out information another attacker could still use in the full trace.
+
+\begin{table*}[ht]
+\centering
+\caption{Framing changes on the 96-token pilot ($n=30$ paired prompts per model). Intervals are prompt-bootstrap 95\% CIs. Overhead uses the saved transformed vectors. ``Units'' is the number of entries in the vector. Payload accounting leaves out SSE syntax, transport headers, buffering delay, and latency.}
+\label{tab:defense_results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l c c c c c}
+\toprule
+Model & Defense & Mean $\phi$ & 95\% CI & Score reduction & Payload overhead & Units \\
+\midrule
+Qwen2.5-1.5B & baseline & 0.3051 & [0.2690, 0.3440] & -- & 0.0\% & 96 \\
+ & bucket\_8 & 0.0318 & [0.0224, 0.0421] & 89.6\% & 82.4\% & 96 \\
+ & pad\_32 & 0.1716 & [0.1478, 0.1955] & 43.8\% & 538.0\% & 96 \\
+ & batch\_2 & 0.0887 & [0.0731, 0.1047] & 70.9\% & 0.0\% & 48 \\
+ & batch\_4 & 0.0797 & [0.0601, 0.1004] & 73.9\% & 0.0\% & 24 \\
+ & rand\_pad\_8 & 0.1208 & [0.1041, 0.1382] & 60.4\% & 79.6\% & 96 \\
+\midrule
+Llama-3.2-3B & baseline & 0.2790 & [0.2420, 0.3189] & -- & 0.0\% & 96 \\
+ & bucket\_8 & 0.0336 & [0.0219, 0.0467] & 88.0\% & 88.6\% & 96 \\
+ & pad\_32 & 0.1403 & [0.1150, 0.1678] & 49.7\% & 565.1\% & 96 \\
+ & batch\_2 & 0.0724 & [0.0588, 0.0877] & 74.0\% & 0.0\% & 48 \\
+ & batch\_4 & 0.0577 & [0.0423, 0.0751] & 79.3\% & 0.0\% & 24 \\
+ & rand\_pad\_8 & 0.1089 & [0.0914, 0.1281] & 61.0\% & 85.5\% & 96 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+No defended pilot sample had $\phi>0.5$. With zero such events in 30 samples, the Wilson 95\% upper bound is 11.4\% if each sample is treated as a binomial trial. The bound is about crossing a lexical cutoff. It is not a disclosure probability, and it is not the performance of an attacker who adapts.
+
+\subsection{Decoder-Seed Stability and Adaptation with a MAP Inverse}\label{sec:robustness}
+Across the 22 settings, the standard deviation of the five seed-specific means runs from 0.0032 to 0.0184 (Table~\ref{tab:robustness}). That spread is smaller than the score changes of the frozen pipeline in these two-model, 30-prompt comparisons. It does not measure how much the victim's own generation varies, and it does not mean every setting saw the same encoder input.
+
+Frozen \texttt{bucket\_8} gives the largest reductions. Frozen \texttt{pad\_32} scores above its baseline. For \texttt{pad\_32}, the encoder input is the same for both models and for all 300 reconstructions. All 150 matched prompt--seed pairs across the two models produce the same prediction. The mean scores differ only because the references differ. Inside each model, MAP also keeps one constant encoder input.
+
+MAP brings the bucketing scores back to the baseline or above it. Adaptive \texttt{batch\_2} exceeds both baselines. Adaptive \texttt{batch\_4} is close to Qwen's baseline and above Llama's. Randomized padding recovers only part of the loss. Adaptive \texttt{pad\_32} stays below the baseline. These results are for a local inverse. Calibration and test prompts share scenarios, and segmentation and coverage depend on the transformation. This is not a retrained attacker.
+
+\begin{table*}[ht]
+\centering
+\caption{Five decoder seeds: 30 prompts and 150 reconstructions per setting. Only the first segment is decoded, and it is scored against the full response from the 512-token budget. MAP is calibrated on 270 traces per model that share no exact prompt with the test set, but do share scenarios. Intervals resample prompts and seeds. SD is the spread of the five seed-specific means. Signed reduction is $100(1-\bar\phi/\bar\phi_{\mathrm{baseline}})$; a negative value means the score rose. Encoder coverage differs by condition.}
+\label{tab:robustness}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l l c c c c}
+\toprule
+Model & Defense & Attacker & Mean $\phi$ & 95\% CI & Seed SD & Reduction (\%) \\
+\midrule
+Qwen2.5-1.5B & baseline & frozen & 0.1988 & [0.1697, 0.2304] & 0.0090 & 0.0 \\
+ & bucket\_8 & frozen & 0.0422 & [0.0350, 0.0502] & 0.0040 & 78.8 \\
+ & bucket\_8 & adaptive & 0.2167 & [0.1927, 0.2413] & 0.0042 & $-9.0$ \\
+ & pad\_32 & frozen & 0.2371 & [0.2108, 0.2638] & 0.0088 & $-19.2$ \\
+ & pad\_32 & adaptive & 0.1583 & [0.1349, 0.1824] & 0.0093 & 20.4 \\
+ & batch\_2 & frozen & 0.1200 & [0.1056, 0.1354] & 0.0070 & 39.7 \\
+ & batch\_2 & adaptive & 0.2380 & [0.2114, 0.2666] & 0.0184 & $-19.7$ \\
+ & batch\_4 & frozen & 0.1004 & [0.0804, 0.1248] & 0.0165 & 49.5 \\
+ & batch\_4 & adaptive & 0.1932 & [0.1635, 0.2225] & 0.0123 & 2.8 \\
+ & rand\_pad\_8 & frozen & 0.1242 & [0.1034, 0.1449] & 0.0035 & 37.5 \\
+ & rand\_pad\_8 & adaptive & 0.1813 & [0.1554, 0.2074] & 0.0067 & 8.8 \\
+\midrule
+Llama-3.2-3B & baseline & frozen & 0.1860 & [0.1594, 0.2120] & 0.0150 & 0.0 \\
+ & bucket\_8 & frozen & 0.0569 & [0.0474, 0.0665] & 0.0032 & 69.4 \\
+ & bucket\_8 & adaptive & 0.2075 & [0.1816, 0.2341] & 0.0165 & $-11.6$ \\
+ & pad\_32 & frozen & 0.2270 & [0.2021, 0.2528] & 0.0067 & $-22.1$ \\
+ & pad\_32 & adaptive & 0.1492 & [0.1278, 0.1731] & 0.0035 & 19.7 \\
+ & batch\_2 & frozen & 0.0999 & [0.0859, 0.1157] & 0.0091 & 46.3 \\
+ & batch\_2 & adaptive & 0.2139 & [0.1826, 0.2452] & 0.0046 & $-15.0$ \\
+ & batch\_4 & frozen & 0.1175 & [0.1001, 0.1360] & 0.0052 & 36.8 \\
+ & batch\_4 & adaptive & 0.2852 & [0.2512, 0.3214] & 0.0145 & $-53.4$ \\
+ & rand\_pad\_8 & frozen & 0.1044 & [0.0864, 0.1227] & 0.0072 & 43.8 \\
+ & rand\_pad\_8 & adaptive & 0.1500 & [0.1230, 0.1784] & 0.0075 & 19.3 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\FloatBarrier
+
+\section{Discussion}
+Checked byte lengths do not by themselves certify the text used for scoring. A comparison across models still depends on the stored texts, the tokenizers, the way each model writes, and how well T5 matches that writing. The partial ablations keep some features of the response, and fixed padding can make the encoder input constant. A positive overlap, or a score drop for an attacker that does not adapt, is therefore not a measure of how much information the channel carries.
+
+A defense test has to separate the full trace $Z$ from the input $E(Z)$ that the encoder actually sees. The local MAP inverse changes segmentation and coverage. It does not retrain T5. Attacks that see the same amount of the trace, and training on defended traces, would help separate those two effects. We did not ask people to judge meaning, or whether a specific task had been disclosed.
+
+\subsection{Limitations}
+We tested one pair of T5 checkpoints, one way of cutting the trace into segments, and one sampling setup. The selector adds scores after sampling limits and does not divide by length, so a long candidate and a short one are not on a calibrated scale of correctness. MAP skips that choice and decodes one segment. Gemma used a different generation implementation.
+
+The scenario bootstrap only describes groups inside this synthetic corpus of 60 scenarios. It does not speak to new scenarios. MAP calibration shares scenarios with the test prompts, and five decoder seeds are not five new prompts. Pilot seeds differ by condition, and each trace is a single draw, so not every source of randomness is isolated. Heavy truncation, different reconstruction scopes, and uneven encoder coverage mean the amount of information available is not matched.
+
+What we observe is an instrumented log, not a packet capture. Nothing here shows that a passive observer can recover token boundaries through encrypted transport, buffering, or multiplexing. Payload overhead leaves out transport syntax and latency. Judging a real deployment would require extraction from transport and an authorized test of whether a task had been disclosed.
+
+\section{Conclusions}
+Checked lengths give mean lexical scores of 0.509--0.577 on five archived-reference cohorts. TinyLlama and Phi-3.5-mini score 0.468 and 0.527. Four of six partial-ablation contrasts are significant after Holm correction; neither cross-prompt contrast is conclusive.
+
+On the frozen pipeline, the defenses lower mean scores by 43.8--89.6\%, and all ten contrasts are significant after Holm correction. A local MAP inverse recovers much of the loss from bucketing and batching when calibration and test prompts share scenarios and the encoder does not see the same amount of every trace. Constant \texttt{pad\_32} inputs show that a positive overlap need not mean the decoder used lengths that vary with the response. These results do not measure semantic disclosure, and they do not show passive extraction from encrypted traffic. Matched coverage, unseen scenarios, and a disclosure test aimed at a real deployment are still needed.
+
+\authorcontributions{Conceptualization, P.A. and S.J.; methodology, P.A.; software, P.A.; validation, P.A.; formal analysis, P.A. and S.J.; investigation, P.A.; data curation, P.A.; writing---original draft preparation, P.A.; writing---review and editing, P.A. and S.J.; supervision, S.J. All authors have read and agreed to the published version of the manuscript.}
+\funding{This research received no external funding.}
+\institutionalreview{Not applicable. This study evaluated software systems and generated model outputs and did not involve human participants or identifiable personal data.}
+\informedconsent{Not applicable.}
+\dataavailability{The manuscript sources, the campaign code, the completed reconstructions, and the paired tests are available at \url{https://github.com/jackaugustyn/LLeakM_ApplSciences}. The repository keeps the candidates, victim token IDs, source logs, reference checks, analysis code, and a SHA-256 manifest with an entry point for verification.}
+\conflictsofinterest{The authors declare no conflict of interest.}
+
+\reftitle{References}
+\bibliography{references}
+
+\end{document}

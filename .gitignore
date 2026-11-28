@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.venv-analysis/
+
+article1/*.aux
+article1/*.bbl
+article1/*.blg
+article1/*.log
+article1/*.out
+article1/*.fdb_latexmk
+article1/*.fls
+article1/*.synctex.gz
+
+# Exceeds GitHub's 100 MB blob limit. Published as a release asset.
+article1/supplement/LLeakM-S2-EOS-20261102-v1.tar.gz
